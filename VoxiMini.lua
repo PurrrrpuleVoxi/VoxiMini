@@ -552,6 +552,7 @@ local PreviewCard = new("Frame", {
     BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Visible = false,
 }, ScriptsPage)
 corner(PreviewCard,17); stroke(PreviewCard,Theme.Stroke); pad(PreviewCard,10)
+new("UIListLayout",{FillDirection=Enum.FillDirection.Vertical,Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder},PreviewCard)
 new("TextLabel", {
     Size = UDim2.new(1,0,0,20), BackgroundTransparency = 1, Font = Theme.Bold,
     TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left,
@@ -565,7 +566,6 @@ local PreviewText = new("TextBox", {
     TextEditable = false, Text = "",
 }, PreviewCard)
 corner(PreviewText,9); pad(PreviewText,8)
-local CopyScriptBtn = button(PreviewCard,"COPY PREVIEW",true,IS_MOBILE and 42 or 34)
 local SearchResults = new("Frame", {
     Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y,
     BackgroundTransparency = 1,
@@ -574,7 +574,8 @@ new("UIListLayout", {Padding = UDim.new(0,8), SortOrder = Enum.SortOrder.LayoutO
 local currentPreview = ""
 local currentPreviewTitle = ""
 local currentPreviewSlug = ""
-local favourites = {}
+local favourites = type(ENV.VoxiFavorites) == "table" and ENV.VoxiFavorites or {}
+ENV.VoxiFavorites = favourites
 local showingFavourites = false
 local latestResults = {}
 local function clearResults()
