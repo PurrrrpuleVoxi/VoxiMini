@@ -129,7 +129,7 @@ KEYMAP[" "] = Enum.KeyCode.Space
 KEYMAP[","] = Enum.KeyCode.Comma
 KEYMAP["."] = Enum.KeyCode.Period
 KEYMAP["-"] = Enum.KeyCode.Minus
-KEYMAP["_"] = Enum.KeyCode.Underscore
+KEYMAP["_"] = Enum.KeyCode.Minus -- underscore is Shift + Minus on standard keyboards
 KEYMAP["!"] = Enum.KeyCode.One
 KEYMAP["?"] = Enum.KeyCode.Slash
 
@@ -467,10 +467,11 @@ addNav("exec","Executor",2)
 addNav("chat","Chat",3)
 addNav("set","Settings",4)
 setPage("home")
-Window.Size = IS_MOBILE and UDim2.fromScale(0.86,0.8) or UDim2.fromOffset(BASE_W,BASE_H)
+-- Keep the interface comfortably inside phone safe space while using nearly all available screen area.
+Window.Size = IS_MOBILE and UDim2.fromScale(0.94,0.86) or UDim2.fromOffset(BASE_W,BASE_H)
 Window.BackgroundTransparency = 1
 Window.Visible = true
-tw(Window,{Size = IS_MOBILE and UDim2.fromScale(0.97,0.93) or UDim2.fromOffset(BASE_W,BASE_H),BackgroundTransparency = 0},0.42,Enum.EasingStyle.Back)
+tw(Window,{Size = IS_MOBILE and UDim2.fromScale(0.97,0.90) or UDim2.fromOffset(BASE_W,BASE_H),BackgroundTransparency = 0},0.32,Enum.EasingStyle.Quint)
 CloseBtn.MouseButton1Click:Connect(function()
     Window.Visible = false
     tw(Blur, {Size = 0}, 0.25)
