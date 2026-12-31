@@ -1,0 +1,479 @@
+--==================================================================
+-- VoxiMini · V0.1 Unreleased
+-- Crimson multi-menu · mobile-first · VoxiExecutor core
+--==================================================================
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local Lighting = game:GetService("Lighting")
+local StarterGui = game:GetService("StarterGui")
+
+local LP = Players.LocalPlayer
+local PGui = LP:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+local IS_MOBILE = UserInputService.TouchEnabled
+local MESSAGE = "VoxiMini, V0.1 Unreleased"
+
+local function wipe(name)
+    if PGui:FindFirstChild(name) then PGui[name]:Destroy() end
+end
+wipe("VoxiMini")
+
+local Theme = {
+    Bg = Color3.fromRGB(12, 5, 7), Panel = Color3.fromRGB(21, 9, 12),
+    Panel2 = Color3.fromRGB(29, 12, 16), Stroke = Color3.fromRGB(62, 20, 30),
+    Accent = Color3.fromRGB(196, 28, 48), Accent2 = Color3.fromRGB(255, 62, 82),
+    Text = Color3.fromRGB(242, 228, 230), Sub = Color3.fromRGB(148, 118, 124),
+    Good = Color3.fromRGB(74, 198, 122), Bad = Color3.fromRGB(232, 74, 74),
+    Font = Enum.Font.GothamMedium, Bold = Enum.Font.GothamBold,
+}
+
+local function new(class, props, parent)
+    local i = Instance.new(class)
+    for k, v in next, props do i[k] = v end
+    i.Parent = parent
+    return i
+end
+local function tw(obj, props, time, style, dir)
+    local t = TweenService:Create(obj, TweenInfo.new(time or 0.22, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+    t:Play()
+    return t
+end
+local function corner(o, r) return new("UICorner", {CornerRadius = UDim.new(0, r or 6)}, o) end
+local function stroke(o, c, t)
+    return new("UIStroke", {Color = c or Theme.Stroke, Thickness = t or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+end
+local function pad(o, p)
+    return new("UIPadding", {PaddingTop = UDim.new(0,p), PaddingBottom = UDim.new(0,p), PaddingLeft = UDim.new(0,p), PaddingRight = UDim.new(0,p)}, o)
+end
+
+local Root = new("ScreenGui", {Name = "VoxiMini", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, PGui)
+local Blur = new("BlurEffect", {Size = 0, Name = "VoxiBlur"}, Lighting)
+tw(Blur, {Size = 18}, 0.4)
+
+local BASE_W, BASE_H = 648, 424
+local Window = new("Frame", {
+    Name = "Window",
+    Size = IS_MOBILE and UDim2.fromScale(0.97, 0.93) or UDim2.fromOffset(BASE_W, BASE_H),
+    Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+    BackgroundColor3 = Theme.Bg, BorderSizePixel = 0, ClipsDescendants = true, Visible = false,
+}, Root)
+corner(Window, 12)
+stroke(Window, Theme.Stroke, 1.5)
+pad(Window, 0)
+
+local Scale = new("UIScale", {Scale = IS_MOBILE and 1 or 0.7}, Window)
+local function fit()
+    if IS_MOBILE then Scale.Scale = 1 return end
+    local vp = Camera.ViewportSize
+    Scale.Scale = math.clamp(math.min(1, (vp.X - 40) / BASE_W, (vp.Y - 40) / BASE_H), 0.5, 1)
+end
+fit()
+Camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+
+local ToastHolder = new("Frame", {Name = "Toasts", Size = UDim2.fromOffset(240, 300), Position = UDim2.new(1, -14, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1}, Root)
+new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8)}, ToastHolder)
+local function notify(title, body, kind)
+    local tint = kind == "bad" and Theme.Bad or (kind == "good" and Theme.Good or Theme.Accent)
+    local card = new("Frame", {Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, BackgroundTransparency = 1, Position = UDim2.fromOffset(50, 0)}, ToastHolder)
+    corner(card, 8)
+    local s = stroke(card, tint, 1)
+    local bar = new("Frame", {Size = UDim2.new(0, 3, 1, -14), Position = UDim2.fromOffset(9, 7), BackgroundColor3 = tint, BorderSizePixel = 0}, card)
+    corner(bar, 3)
+    new("TextLabel", {Size = UDim2.new(1, -24, 0, 16), Position = UDim2.fromOffset(20, 8), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = title}, card)
+    new("TextLabel", {Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(20, 25), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11, TextColor3 = Theme.Sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = body or ""}, card)
+    tw(card, {BackgroundTransparency = 0, Position = UDim2.fromOffset(0, 0)}, 0.3)
+    task.delay(3.4, function()
+        if not card.Parent then return end
+        tw(card, {BackgroundTransparency = 1, Position = UDim2.fromOffset(50, 0)}, 0.28)
+        tw(s, {Transparency = 1}, 0.28)
+        task.wait(0.3)
+        card:Destroy()
+    end)
+end
+
+-- VoxiExecutor
+local VoxiExecutor = {Message = MESSAGE, Methods = {}, LastResult = "idle"}
+local picked = {}
+
+local function findChatBox()
+    local chat = PGui:FindFirstChild("Chat")
+    if not chat then return nil end
+    for _, d in next, chat:GetDescendants() do
+        if d:IsA("TextBox") and d.Name == "ChatBar" then return d end
+    end
+    return nil
+end
+
+local KEYMAP = {}
+for c = string.byte("a"), string.byte("z") do
+    KEYMAP[string.char(c)] = Enum.KeyCode[string.upper(string.char(c))]
+end
+local DIGITS = {"Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine"}
+for i = 0, 9 do KEYMAP[tostring(i)] = Enum.KeyCode[DIGITS[i + 1]] end
+KEYMAP[" "] = Enum.KeyCode.Space
+KEYMAP[","] = Enum.KeyCode.Comma
+KEYMAP["."] = Enum.KeyCode.Period
+KEYMAP["-"] = Enum.KeyCode.Minus
+KEYMAP["_"] = Enum.KeyCode.Underscore
+KEYMAP["!"] = Enum.KeyCode.One
+KEYMAP["?"] = Enum.KeyCode.Slash
+
+local function typeString(str)
+    for i = 1, #str do
+        local ch = str:sub(i, i)
+        local lower = ch:lower()
+        local key = KEYMAP[lower]
+        if key then
+            local shift = (ch ~= lower) or ch == "_" or ch == "!"
+            VirtualInputManager:SendKeyEvent(true, key, shift, game)
+            task.wait(0.012)
+            VirtualInputManager:SendKeyEvent(false, key, shift, game)
+            task.wait(0.012)
+        end
+    end
+end
+
+function VoxiExecutor.Legacy(msg)
+    local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+    if not ev then return false, "no legacy chat" end
+    local say = ev:FindFirstChild("SayMessageRequest")
+    if not say then return false, "no SayMessageRequest" end
+    local ok, err = pcall(function() say:FireServer(msg, "All") end)
+    return ok, err
+end
+function VoxiExecutor.TextChat(msg)
+    local chans = TextChatService:FindFirstChild("TextChannels")
+    if not chans then return false, "no TextChannels" end
+    local chan = chans:FindFirstChild("RBXGeneral") or chans:FindFirstChildWhichIsA("TextChannel")
+    if not chan then return false, "no channel" end
+    local ok, err = pcall(function() chan:SendAsync(msg) end)
+    return ok, err
+end
+function VoxiExecutor.Virtual(msg)
+    local ok, err = pcall(function()
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Slash, false, game)
+        task.wait(0.06)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Slash, false, game)
+        task.wait(0.18)
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Backspace, false, game)
+        task.wait(0.04)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Backspace, false, game)
+        task.wait(0.1)
+        typeString(msg)
+        task.wait(0.1)
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+        task.wait(0.03)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+    end)
+    return ok, err
+end
+function VoxiExecutor.ChatBar(msg)
+    local box = findChatBox()
+    if not box then return false, "chat bar not found" end
+    local ok, err = pcall(function()
+        box:CaptureFocus()
+        task.wait(0.05)
+        box.Text = msg
+        task.wait(0.05)
+        if getconnections then
+            for _, c in next, getconnections(box.FocusLost) do
+                pcall(function() c:Fire(false, box.Text) end)
+            end
+        end
+        box:ReleaseFocus()
+    end)
+    return ok, err
+end
+function VoxiExecutor.SetCore(msg)
+    local ok, err = pcall(function()
+        StarterGui:SetCore("ChatMakeSystemMessage", {Text = ""})
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Slash, false, game)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Slash, false, game)
+        task.wait(0.2)
+        typeString(msg)
+        task.wait(0.1)
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+        task.wait(0.03)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+    end)
+    return ok, err
+end
+function VoxiExecutor.Hook(msg)
+    local box = findChatBox()
+    if not box then return false, "no hook target" end
+    local ok, err = pcall(function()
+        if hookfunction and getconnections then
+            local fired = false
+            for _, c in next, getconnections(box.FocusLost) do
+                if not fired then c:Fire(true, box.Text); fired = true end
+            end
+        end
+        box.Text = msg
+        box:ReleaseFocus()
+    end)
+    return ok, err
+end
+
+VoxiExecutor.All = {
+    {"Legacy", VoxiExecutor.Legacy}, {"TextChat", VoxiExecutor.TextChat},
+    {"Virtual", VoxiExecutor.Virtual}, {"ChatBar", VoxiExecutor.ChatBar},
+    {"SetCore", VoxiExecutor.SetCore}, {"Hook", VoxiExecutor.Hook},
+}
+function VoxiExecutor:Run(msg, stagger)
+    msg = msg or self.Message
+    stagger = stagger or 0.16
+    local hits, miss = 0, 0
+    for _, pair in next, self.All do
+        if picked[pair[1]] ~= false then
+            local ok = pair[2](msg)
+            if ok then hits += 1 else miss += 1 end
+            task.wait(stagger)
+        end
+    end
+    self.LastResult = ("%d sent / %d skipped"):format(hits, miss)
+    return hits
+end
+
+-- Window chrome
+local TitleBar = new("Frame", {Size = UDim2.new(1, 0, 0, IS_MOBILE and 52 or 42), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Window)
+new("UIGradient", {Color = ColorSequence.new(Theme.Panel2, Theme.Panel), Rotation = 90}, TitleBar)
+local glow = new("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0}, TitleBar)
+new("UIGradient", {Color = ColorSequence.new(Theme.Accent, Theme.Accent2, Theme.Accent)}, glow)
+local dot = new("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(14, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.Accent2, BorderSizePixel = 0}, TitleBar)
+corner(dot, 4)
+new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center}, TitleBar)
+pad(TitleBar, 0)
+new("TextLabel", {Size = UDim2.fromOffset(150, 20), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = "VoxiMini"}, TitleBar)
+new("TextLabel", {Size = UDim2.fromOffset(140, 18), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.1 Unreleased"}, TitleBar)
+local CloseBtn = new("TextButton", {Size = UDim2.fromOffset(IS_MOBILE and 40 or 28, IS_MOBILE and 40 or 28), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Text, Text = "×", AutoButtonColor = false}, TitleBar)
+corner(CloseBtn, 6)
+CloseBtn.MouseEnter:Connect(function() tw(CloseBtn, {BackgroundColor3 = Theme.Accent}, 0.15) end)
+CloseBtn.MouseLeave:Connect(function() tw(CloseBtn, {BackgroundColor3 = Theme.Panel2}, 0.15) end)
+
+local dragging, dragStart, startPos
+TitleBar.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        dragging, dragStart, startPos = true, i.Position, Window.Position
+        tw(Window, {BackgroundColor3 = Theme.Panel}, 0.2)
+    end
+end)
+UserInputService.InputChanged:Connect(function(i)
+    if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        local d = i.Position - dragStart
+        Window.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function()
+    if dragging then dragging = false; tw(Window, {BackgroundColor3 = Theme.Bg}, 0.25) end
+end)
+
+local Sidebar = new("Frame", {Size = IS_MOBILE and UDim2.new(1, 0, 0, 46) or UDim2.fromOffset(146, BASE_H - 42), Position = IS_MOBILE and UDim2.fromOffset(0, 52) or UDim2.fromOffset(0, 42), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Window)
+new("UIListLayout", {FillDirection = IS_MOBILE and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical, Padding = UDim.new(0, IS_MOBILE and 6 or 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Top}, Sidebar)
+pad(Sidebar, IS_MOBILE and 5 or 9)
+local Content = new("Frame", {Size = IS_MOBILE and UDim2.new(1, -12, 1, -112) or UDim2.new(1, -158, 1, -54), Position = IS_MOBILE and UDim2.fromOffset(6, 106) or UDim2.fromOffset(152, 46), BackgroundTransparency = 1}, Window)
+local Pages, NavButtons, ActivePage = {}, {}, nil
+local function setPage(name)
+    for pname, frame in next, Pages do
+        local on = pname == name
+        if on and not frame.Visible then
+            frame.Visible = true
+            frame.Position = UDim2.fromOffset(10, 0)
+            tw(frame, {Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1}, 0.28)
+        elseif not on and frame.Visible then frame.Visible = false end
+    end
+    for bname, btn in next, NavButtons do
+        local on = bname == name
+        tw(btn, {BackgroundColor3 = on and Theme.Accent or Theme.Panel2}, 0.2)
+        tw(btn.TextLabel, {TextColor3 = on and Color3.new(1,1,1) or Theme.Sub}, 0.2)
+    end
+    ActivePage = name
+end
+local function addNav(name, label, order)
+    local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/4, -6, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 11 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
+    corner(btn, 7)
+    btn.MouseButton1Click:Connect(function() setPage(name) end)
+    NavButtons[name] = btn
+    return btn
+end
+local function addPage(name)
+    local f = new("Frame", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Visible = false}, Content)
+    new("UIListLayout", {Padding = UDim.new(0,8), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+    new("UIPadding", {PaddingRight = UDim.new(0,6)}, f)
+    Pages[name] = f
+    return f
+end
+local function header(parent, title, sub)
+    local h = new("Frame", {Size = UDim2.new(1,0,0,38), BackgroundTransparency = 1}, parent)
+    new("TextLabel", {Size = UDim2.new(1,0,0,18), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = title}, h)
+    new("TextLabel", {Size = UDim2.new(1,0,0,14), Position = UDim2.fromOffset(0,18), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = sub}, h)
+    return h
+end
+local function button(parent, text, primary, height)
+    local b = new("TextButton", {Size = UDim2.new(1,0,0,height or (IS_MOBILE and 44 or 34)), BackgroundColor3 = primary and Theme.Accent or Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = primary and Color3.new(1,1,1) or Theme.Text, Text = text, AutoButtonColor = false}, parent)
+    corner(b, 7)
+    stroke(b, primary and Theme.Accent2 or Theme.Stroke)
+    local base = b.BackgroundColor3
+    b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = primary and Theme.Accent2 or Theme.Panel}, 0.14) end)
+    b.MouseLeave:Connect(function() tw(b, {BackgroundColor3 = base}, 0.14) end)
+    b.MouseButton1Down:Connect(function() tw(b, {Size = UDim2.new(0.97,0,0,b.AbsoluteSize.Y)}, 0.08) end)
+    b.MouseButton1Up:Connect(function() tw(b, {Size = UDim2.new(1,0,0,b.AbsoluteSize.Y)}, 0.12) end)
+    return b
+end
+local function toggle(parent, text, default, callback)
+    local row = new("Frame", {Size = UDim2.new(1,0,0,IS_MOBILE and 42 or 32), BackgroundTransparency = 1}, parent)
+    new("TextLabel", {Size = UDim2.new(1,-56,1,0), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = text}, row)
+    local track = new("Frame", {Size = UDim2.fromOffset(44,23), Position = UDim2.new(1,-44,0.5,0), AnchorPoint = Vector2.new(0,0.5), BackgroundColor3 = default and Theme.Accent or Theme.Stroke, BorderSizePixel = 0}, row)
+    corner(track, 12)
+    local knob = new("Frame", {Size = UDim2.fromOffset(17,17), Position = UDim2.fromOffset(default and 23 or 3,3), BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0}, track)
+    corner(knob, 9)
+    local state = default
+    local hit = new("TextButton", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Text = ""}, row)
+    hit.MouseButton1Click:Connect(function()
+        state = not state
+        tw(knob, {Position = UDim2.fromOffset(state and 23 or 3,3)}, 0.2, Enum.EasingStyle.Back)
+        tw(track, {BackgroundColor3 = state and Theme.Accent or Theme.Stroke}, 0.2)
+        if callback then callback(state) end
+    end)
+    return row
+end
+
+-- Home
+local Home = addPage("home")
+header(Home, "VoxiMini", "V0.1 Unreleased · crimson build")
+local Card = new("Frame", {Size = UDim2.new(1,0,0,96), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0}, Home)
+corner(Card, 9); stroke(Card, Theme.Stroke); pad(Card, 10)
+new("TextLabel", {Size = UDim2.new(1,0,0,16), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left, Text = "ANNOUNCE STRING"}, Card)
+new("TextLabel", {Size = UDim2.new(1,0,0,34), Position = UDim2.fromOffset(0,18), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11, TextColor3 = Theme.Sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = MESSAGE}, Card)
+local AnnounceBtn = button(Card, "SEND ANNOUNCEMENT", true, IS_MOBILE and 34 or 26)
+AnnounceBtn.Position = UDim2.fromOffset(0,56)
+AnnounceBtn.Size = UDim2.new(1,0,0,IS_MOBILE and 34 or 26)
+AnnounceBtn.MouseButton1Click:Connect(function()
+    task.spawn(function()
+        local n = VoxiExecutor:Run()
+        notify("VoxiExecutor", n > 0 and ("dispatched · " .. VoxiExecutor.LastResult) or "all channels blocked", n > 0 and "good" or "bad")
+    end)
+end)
+local StatusCard = new("Frame", {Size = UDim2.new(1,0,0,84), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0}, Home)
+corner(StatusCard, 9); stroke(StatusCard, Theme.Stroke); pad(StatusCard, 10)
+local statusRows = {
+    {"environment", IS_MOBILE and "mobile / touch" or "desktop / mouse"},
+    {"executor", (getgenv and getgenv().VoxiMini) and "voxi self" or (loadstring and "loadstring ok" or "no loadstring")},
+    {"chat system", ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents") and "legacy" or "textchatservice"},
+}
+for idx, pair in next, statusRows do
+    local row = new("Frame", {Size = UDim2.new(1,0,0,20), Position = UDim2.fromOffset(0,(idx-1)*21), BackgroundTransparency = 1}, StatusCard)
+    new("TextLabel", {Size = UDim2.fromOffset(100,20), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = pair[1]}, row)
+    new("TextLabel", {Size = UDim2.new(1,-100,0,20), Position = UDim2.fromOffset(100,0), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 11, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Right, Text = pair[2]}, row)
+end
+toggle(Home, "Force chat on inject", true, function(v) getgenv().VoxiAutoInject = v end)
+getgenv().VoxiAutoInject = true
+
+-- Executor
+local Exec = addPage("exec")
+header(Exec, "VoxiExecutor", "run Luau · local executor")
+local Editor = new("TextBox", {Size = UDim2.new(1,0,1,-140), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, ClipsDescendants = true, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, PlaceholderText = '-- print("hello from voxi")', PlaceholderColor3 = Theme.Sub, Text = ""}, Exec)
+corner(Editor,8); stroke(Editor,Theme.Stroke); pad(Editor,8)
+local Log = new("Frame", {Size = UDim2.new(1,0,0,60), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Exec)
+corner(Log,8); stroke(Log,Theme.Stroke)
+local LogText = new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 11, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Text = "> ready"}, Log)
+pad(LogText,7)
+local function log(s, kind)
+    LogText.Text = "> " .. s
+    LogText.TextColor3 = kind == "bad" and Theme.Bad or (kind == "good" and Theme.Good or Theme.Sub)
+end
+local Row = new("Frame", {Size = UDim2.new(1,0,0,IS_MOBILE and 44 or 34), BackgroundTransparency = 1}, Exec)
+new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0,6)}, Row)
+local RunBtn = new("TextButton", {Size = UDim2.new(0.5,-3,1,0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Color3.new(1,1,1), Text = "EXECUTE", AutoButtonColor = false}, Row)
+corner(RunBtn,7)
+local ClearBtn = new("TextButton", {Size = UDim2.new(0.25,-3,1,0), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text, Text = "CLEAR", AutoButtonColor = false}, Row)
+corner(ClearBtn,7)
+local CopyBtn = new("TextButton", {Size = UDim2.new(0.25,-3,1,0), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text, Text = "COPY", AutoButtonColor = false}, Row)
+corner(CopyBtn,7)
+RunBtn.MouseButton1Click:Connect(function()
+    local code = Editor.Text
+    if code == "" then log("editor empty","bad") return end
+    if not loadstring then log("loadstring unavailable","bad") return end
+    log("executing…")
+    local fn, cerr = loadstring(code, "=VoxiExecutor")
+    if not fn then log(cerr or "compile error","bad") return end
+    setfenv(fn, getfenv and getfenv() or _G)
+    local ok, res = pcall(fn)
+    if ok then log("ok · " .. tostring(res),"good"); notify("VoxiExecutor","script finished cleanly","good")
+    else log(tostring(res),"bad"); notify("VoxiExecutor","runtime error","bad") end
+end)
+ClearBtn.MouseButton1Click:Connect(function() Editor.Text = ""; log("cleared") end)
+CopyBtn.MouseButton1Click:Connect(function()
+    if setclipboard then setclipboard(Editor.Text); log("copied","good") else log("no clipboard","bad") end
+end)
+
+-- Chat Driver (single-send only; no repeat-send control)
+local Chat = addPage("chat")
+header(Chat, "Chat Driver", "choose channels · send once")
+local MsgBox = new("TextBox", {Size = UDim2.new(1,0,0,IS_MOBILE and 42 or 34), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, ClearTextOnFocus = false, Text = MESSAGE, TextXAlignment = Enum.TextXAlignment.Left}, Chat)
+corner(MsgBox,7); stroke(MsgBox,Theme.Stroke); pad(MsgBox,8)
+local methodsList = {"Legacy","TextChat","Virtual","ChatBar","SetCore","Hook"}
+for _, name in next, methodsList do
+    picked[name] = true
+    toggle(Chat, name, true, function(v) picked[name] = v end)
+end
+local SendBtn = button(Chat, "SEND", true, IS_MOBILE and 44 or 34)
+SendBtn.MouseButton1Click:Connect(function()
+    notify("Chat Driver", "sending announcement", "good")
+    task.spawn(function()
+        local n = VoxiExecutor:Run(MsgBox.Text)
+        notify("Chat Driver", n > 0 and VoxiExecutor.LastResult or "no enabled channel succeeded", n > 0 and "good" or "bad")
+    end)
+end)
+
+-- Settings
+local Settings = addPage("set")
+header(Settings, "Settings", "cosmetics & lifecycle")
+toggle(Settings, "Blur backdrop", true, function(v) tw(Blur,{Size = v and 18 or 0},0.3) end)
+toggle(Settings, "UI scale lock", false, function(v)
+    getgenv().VoxiScaleLock = v
+    if v then Scale.Scale = 1 else fit() end
+end)
+local KillBtn = button(Settings, "DESTROY VOXIMINI", false)
+KillBtn.MouseButton1Click:Connect(function()
+    notify("VoxiMini","unloading","bad")
+    tw(Window,{Size = UDim2.fromOffset(0,0),BackgroundTransparency = 1},0.3)
+    tw(Blur,{Size = 0},0.3)
+    task.wait(0.35)
+    Root:Destroy()
+    Blur:Destroy()
+end)
+
+addNav("home","Home",1)
+addNav("exec","Executor",2)
+addNav("chat","Chat",3)
+addNav("set","Settings",4)
+setPage("home")
+Window.Size = IS_MOBILE and UDim2.fromScale(0.86,0.8) or UDim2.fromOffset(BASE_W,BASE_H)
+Window.BackgroundTransparency = 1
+Window.Visible = true
+tw(Window,{Size = IS_MOBILE and UDim2.fromScale(0.97,0.93) or UDim2.fromOffset(BASE_W,BASE_H),BackgroundTransparency = 0},0.42,Enum.EasingStyle.Back)
+CloseBtn.MouseButton1Click:Connect(function()
+    Window.Visible = false
+    notify("VoxiMini","hidden · re-run script to reopen")
+end)
+UserInputService.InputBegan:Connect(function(i,gpe)
+    if gpe then return end
+    if i.KeyCode == Enum.KeyCode.RightShift then Window.Visible = not Window.Visible end
+end)
+getgenv().VoxiMini = {Version = "V0.1 Unreleased", Executor = VoxiExecutor, Root = Root}
+
+-- One-time auto-announcement on injection
+task.spawn(function()
+    task.wait(0.55)
+    if getgenv().VoxiAutoInject then
+        local n = VoxiExecutor:Run()
+        notify("VoxiExecutor", n > 0 and ("auto-announce · " .. VoxiExecutor.LastResult) or "no chat channel found", n > 0 and "good" or "bad")
+    end
+end)
+notify("VoxiMini","V0.1 Unreleased loaded","good")
