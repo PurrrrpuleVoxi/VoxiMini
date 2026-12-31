@@ -79,8 +79,9 @@ local Window = new("Frame", {
     Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
     BackgroundColor3 = Theme.Bg, BorderSizePixel = 0, ClipsDescendants = true, Visible = false,
 }, Root)
-corner(Window, 12)
+corner(Window, 26)
 stroke(Window, Theme.Stroke, 1.5)
+Window.ClipsDescendants = true
 pad(Window, 0)
 
 local Scale = new("UIScale", {Scale = IS_MOBILE and 1 or 0.7}, Window)
@@ -259,6 +260,9 @@ end
 
 -- Window chrome
 local TitleBar = new("Frame", {Size = UDim2.new(1, 0, 0, IS_MOBILE and 52 or 42), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Window)
+corner(TitleBar,24)
+-- Square off only the lower edge of the title bar; the upper corners stay rounded.
+new("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,1,-14),BackgroundColor3=Theme.Panel,BorderSizePixel=0},TitleBar)
 new("UIGradient", {Color = ColorSequence.new(Theme.Panel2, Theme.Panel), Rotation = 90}, TitleBar)
 local glow = new("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0}, TitleBar)
 new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.5, Theme.Accent2), ColorSequenceKeypoint.new(1, Theme.Accent)})}, glow)
@@ -268,17 +272,41 @@ corner(dot, 4)
 new("TextLabel", {Size = UDim2.fromOffset(100, 20), Position = UDim2.fromOffset(30, IS_MOBILE and 26 or 21), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = "VoxiMini"}, TitleBar)
 new("TextLabel", {Size = UDim2.fromOffset(IS_MOBILE and 112 or 140, 18), Position = UDim2.fromOffset(136, IS_MOBILE and 26 or 21), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.1 Unreleased"}, TitleBar)
 local CloseBtn = new("TextButton", {Size = UDim2.fromOffset(IS_MOBILE and 40 or 28, IS_MOBILE and 40 or 28), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Text, Text = "×", AutoButtonColor = false}, TitleBar)
-corner(CloseBtn, 6)
+corner(CloseBtn, 12)
 local OpenBtn = new("TextButton", {
-    Name = "VoxiMiniReopen", Size = UDim2.fromOffset(48,48),
-    Position = UDim2.new(1,-18,1,-18), AnchorPoint = Vector2.new(1,1),
+    Name = "VoxiMiniReopen", Size = UDim2.fromOffset(54,54),
+    Position = UDim2.new(1,-22,1,-90), AnchorPoint = Vector2.new(1,1),
     BackgroundColor3 = Theme.Accent, BorderSizePixel = 0,
-    Font = Theme.Bold, TextSize = 18, TextColor3 = Color3.new(1,1,1),
+    Font = Theme.Bold, TextSize = 19, TextColor3 = Color3.new(1,1,1),
     Text = "V", Visible = false, AutoButtonColor = false,
 }, Root)
-corner(OpenBtn,24)
-stroke(OpenBtn,Theme.Accent2,1.5)
+corner(OpenBtn,27)
+stroke(OpenBtn,Theme.Accent2,2)
+local openDragStart, openStartPos, openDragging, openMoved
+OpenBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        openDragStart, openStartPos, openDragging, openMoved = input.Position, OpenBtn.Position, true, false
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if openDragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+        local delta = input.Position - openDragStart
+        if delta.Magnitude > 7 then openMoved = true end
+        if openMoved then
+            OpenBtn.Position = UDim2.new(openStartPos.X.Scale,openStartPos.X.Offset+delta.X,openStartPos.Y.Scale,openStartPos.Y.Offset+delta.Y)
+        end
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if openDragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+        openDragging = false
+        if openMoved then
+            task.delay(0.08,function() openMoved = false end)
+        end
+    end
+end)
 OpenBtn.Activated:Connect(function()
+    if openMoved then return end
     Window.Visible = true
     OpenBtn.Visible = false
     tw(Blur,{Size = 0},0.01)
@@ -327,7 +355,7 @@ local function setPage(name)
 end
 local function addNav(name, label, order)
     local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/6, -8, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 10 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
-    corner(btn, 7)
+    corner(btn, 14)
     btn.MouseButton1Click:Connect(function() setPage(name) end)
     NavButtons[name] = btn
     return btn
@@ -354,7 +382,7 @@ local function header(parent, title, sub)
 end
 local function button(parent, text, primary, height)
     local b = new("TextButton", {Size = UDim2.new(1,0,0,height or (IS_MOBILE and 44 or 34)), BackgroundColor3 = primary and Theme.Accent or Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = primary and Color3.new(1,1,1) or Theme.Text, Text = text, AutoButtonColor = false}, parent)
-    corner(b, 7)
+    corner(b, 14)
     stroke(b, primary and Theme.Accent2 or Theme.Stroke)
     local base = b.BackgroundColor3
     b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = primary and Theme.Accent2 or Theme.Panel}, 0.14) end)
@@ -385,7 +413,7 @@ end
 local Home = addPage("home")
 header(Home, "VoxiMini", "V0.1 Unreleased · crimson build")
 local Card = new("Frame", {Size = UDim2.new(1,0,0,96), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0}, Home)
-corner(Card, 9); stroke(Card, Theme.Stroke); pad(Card, 10)
+corner(Card, 17); stroke(Card, Theme.Stroke); pad(Card, 10)
 new("TextLabel", {Size = UDim2.new(1,0,0,16), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left, Text = "ANNOUNCE STRING"}, Card)
 new("TextLabel", {Size = UDim2.new(1,0,0,34), Position = UDim2.fromOffset(0,18), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11, TextColor3 = Theme.Sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = MESSAGE}, Card)
 local AnnounceBtn = button(Card, "SEND ANNOUNCEMENT", true, IS_MOBILE and 34 or 26)
@@ -398,7 +426,7 @@ AnnounceBtn.MouseButton1Click:Connect(function()
     end)
 end)
 local StatusCard = new("Frame", {Size = UDim2.new(1,0,0,84), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0}, Home)
-corner(StatusCard, 9); stroke(StatusCard, Theme.Stroke); pad(StatusCard, 10)
+corner(StatusCard, 17); stroke(StatusCard, Theme.Stroke); pad(StatusCard, 10)
 local statusRows = {
     {"environment", IS_MOBILE and "mobile / touch" or "desktop / mouse"},
     {"executor", ENV.VoxiMini and "voxi self" or (loadstring and "loadstring ok" or "no loadstring")},
@@ -416,9 +444,9 @@ ENV.VoxiAutoInject = true
 local Exec = addPage("exec")
 header(Exec, "VoxiExecutor", "run Luau · local executor")
 local Editor = new("TextBox", {Size = UDim2.new(1,0,0,IS_MOBILE and 180 or 190), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, ClipsDescendants = true, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, PlaceholderText = '-- print("hello from voxi")', PlaceholderColor3 = Theme.Sub, Text = ""}, Exec)
-corner(Editor,8); stroke(Editor,Theme.Stroke); pad(Editor,8)
+corner(Editor,14); stroke(Editor,Theme.Stroke); pad(Editor,8)
 local Log = new("Frame", {Size = UDim2.new(1,0,0,60), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Exec)
-corner(Log,8); stroke(Log,Theme.Stroke)
+corner(Log,14); stroke(Log,Theme.Stroke)
 local LogText = new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 11, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Text = "> ready"}, Log)
 pad(LogText,7)
 local function log(s, kind)
@@ -428,11 +456,11 @@ end
 local Row = new("Frame", {Size = UDim2.new(1,0,0,IS_MOBILE and 44 or 34), BackgroundTransparency = 1}, Exec)
 new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0,6)}, Row)
 local RunBtn = new("TextButton", {Size = UDim2.new(0.5,-3,1,0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Color3.new(1,1,1), Text = "EXECUTE", AutoButtonColor = false}, Row)
-corner(RunBtn,7)
+corner(RunBtn,14)
 local ClearBtn = new("TextButton", {Size = UDim2.new(0.25,-3,1,0), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text, Text = "CLEAR", AutoButtonColor = false}, Row)
-corner(ClearBtn,7)
+corner(ClearBtn,14)
 local CopyBtn = new("TextButton", {Size = UDim2.new(0.25,-3,1,0), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text, Text = "COPY", AutoButtonColor = false}, Row)
-corner(CopyBtn,7)
+corner(CopyBtn,14)
 RunBtn.MouseButton1Click:Connect(function()
     local code = Editor.Text
     if code == "" then log("editor empty","bad") return end
@@ -454,7 +482,7 @@ end)
 local Chat = addPage("chat")
 header(Chat, "Chat Driver", "choose channels · send once")
 local MsgBox = new("TextBox", {Size = UDim2.new(1,0,0,IS_MOBILE and 42 or 34), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, ClearTextOnFocus = false, Text = MESSAGE, TextXAlignment = Enum.TextXAlignment.Left}, Chat)
-corner(MsgBox,7); stroke(MsgBox,Theme.Stroke); pad(MsgBox,8)
+corner(MsgBox,14); stroke(MsgBox,Theme.Stroke); pad(MsgBox,8)
 local methodsList = {"Legacy","TextChat","Virtual","ChatBar","SetCore","Hook"}
 for _, name in next, methodsList do
     picked[name] = true
@@ -479,21 +507,29 @@ end
 local function httpGet(url)
     local req = request or http_request or (syn and syn.request)
     if type(req) == "function" then
-        local response = req({Url = url, Method = "GET"})
+        local ok, response = pcall(req, {
+            Url = url, Method = "GET",
+            Headers = {Accept = "application/json", ["User-Agent"] = "VoxiMini/0.2"},
+        })
+        if not ok then error("request failed: " .. tostring(response)) end
         if type(response) == "table" then
+            local status = tonumber(response.StatusCode or response.Status or 200)
             local body = response.Body or response.body
-            if response.StatusCode and response.StatusCode >= 400 then
-                error("HTTP " .. tostring(response.StatusCode))
-            end
-            if type(body) == "string" then return body end
+            if status and status >= 400 then error("HTTP " .. tostring(status)) end
+            if type(body) == "string" and body ~= "" then return body end
         end
-        error("HTTP request returned no response body")
+        error("Executor HTTP request returned no response body")
     end
-    return game:HttpGet(url)
+    local ok, raw = pcall(function() return game:HttpGet(url) end)
+    if not ok then error("game:HttpGet failed: " .. tostring(raw)) end
+    if type(raw) ~= "string" or raw == "" then error("empty HTTP response") end
+    return raw
 end
 local function decodeApi(url)
     local raw = httpGet(url)
-    return HttpService:JSONDecode(raw)
+    local ok, data = pcall(function() return HttpService:JSONDecode(raw) end)
+    if not ok then error("invalid JSON response: " .. tostring(data)) end
+    return data
 end
 
 local ScriptsPage = addPage("scripts")
@@ -504,7 +540,7 @@ local SearchInput = new("TextBox", {
     PlaceholderText = "Search scripts or games...", PlaceholderColor3 = Theme.Sub,
     ClearTextOnFocus = false, Text = "",
 }, ScriptsPage)
-corner(SearchInput,11); stroke(SearchInput,Theme.Stroke); pad(SearchInput,10)
+corner(SearchInput,15); stroke(SearchInput,Theme.Stroke); pad(SearchInput,10)
 local SearchBtn = button(ScriptsPage,"SEARCH SCRIPTS",true,IS_MOBILE and 44 or 36)
 local SearchStatus = new("TextLabel", {
     Size = UDim2.new(1,0,0,24), BackgroundTransparency = 1, Font = Theme.Font,
@@ -515,7 +551,7 @@ local PreviewCard = new("Frame", {
     Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y,
     BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Visible = false,
 }, ScriptsPage)
-corner(PreviewCard,12); stroke(PreviewCard,Theme.Stroke); pad(PreviewCard,10)
+corner(PreviewCard,17); stroke(PreviewCard,Theme.Stroke); pad(PreviewCard,10)
 new("TextLabel", {
     Size = UDim2.new(1,0,0,20), BackgroundTransparency = 1, Font = Theme.Bold,
     TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left,
@@ -536,30 +572,53 @@ local SearchResults = new("Frame", {
 }, ScriptsPage)
 new("UIListLayout", {Padding = UDim.new(0,8), SortOrder = Enum.SortOrder.LayoutOrder}, SearchResults)
 local currentPreview = ""
+local currentPreviewTitle = ""
+local currentPreviewSlug = ""
+local favourites = {}
+local showingFavourites = false
+local latestResults = {}
 local function clearResults()
     for _, child in next, SearchResults:GetChildren() do
         if not child:IsA("UIListLayout") then child:Destroy() end
     end
 end
 local function showPreview(slug, title)
-    SearchStatus.Text = "Loading " .. title .. "..."
+    SearchStatus.Text = "Loading source for " .. title .. "..."
+    currentPreview, currentPreviewTitle, currentPreviewSlug = "", title, slug
+    PreviewText.Text = "Loading script source..."
+    PreviewCard.Visible = true
     task.spawn(function()
         local ok, data = pcall(function()
             return decodeApi("https://scriptblox.com/api/script/" .. encodeQuery(slug))
         end)
-        if not ok then
-            SearchStatus.Text = "Could not load script details: " .. tostring(data)
+        if ok then
+            local item = type(data) == "table" and data.script
+            if type(item) == "table" and type(item.script) == "string" and item.script ~= "" then
+                currentPreview = item.script
+            end
+        end
+        -- Some API responses omit source from details; use the documented raw endpoint.
+        if currentPreview == "" then
+            local rawOk, raw = pcall(function()
+                return httpGet("https://scriptblox.com/api/script/raw/" .. encodeQuery(slug))
+            end)
+            if rawOk and type(raw) == "string" and raw ~= "" then
+                local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+                if decodedOk and type(decoded) == "table" then
+                    local value = decoded.script or decoded.raw or decoded.source
+                    if type(value) == "table" then value = value.script end
+                    if type(value) == "string" then raw = value end
+                end
+                currentPreview = raw
+            end
+        end
+        if currentPreview == "" then
+            PreviewText.Text = ""
+            SearchStatus.Text = "Preview failed: API returned no source. Check executor HTTP support."
             return
         end
-        local item = data and data.script
-        if type(item) ~= "table" or type(item.script) ~= "string" then
-            SearchStatus.Text = "No script source was provided by ScriptBlox."
-            return
-        end
-        currentPreview = item.script
         PreviewText.Text = currentPreview
-        PreviewCard.Visible = true
-        SearchStatus.Text = "Preview loaded. Review community code before using it."
+        SearchStatus.Text = "Preview ready · inspect the source before executing."
     end)
 end
 local function addScriptResult(item, index)
@@ -573,10 +632,10 @@ local function addScriptResult(item, index)
     local meta = gameName .. "  ·  " .. tostring(item.views or 0) .. " views"
     if #tags > 0 then meta = meta .. "  ·  " .. table.concat(tags," / ") end
     local card = new("Frame", {
-        Size = UDim2.new(1,0,0,IS_MOBILE and 116 or 106),
+        Size = UDim2.new(1,0,0,IS_MOBILE and 126 or 116),
         BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, LayoutOrder = index,
     }, SearchResults)
-    corner(card,12); stroke(card,Theme.Stroke); pad(card,9)
+    corner(card,17); stroke(card,Theme.Stroke); pad(card,9)
     new("TextLabel", {
         Size = UDim2.new(1,0,0,22), BackgroundTransparency = 1,
         Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text,
@@ -589,44 +648,111 @@ local function addScriptResult(item, index)
         TextColor3 = Theme.Sub, TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left, Text = meta,
     }, card)
-    local inspect = button(card,"PREVIEW",true,IS_MOBILE and 36 or 30)
-    inspect.Position = UDim2.new(0,0,1,-(IS_MOBILE and 36 or 30))
-    inspect.Size = UDim2.new(1,0,0,IS_MOBILE and 36 or 30)
-    inspect.Activated:Connect(function()
-        local slug = tostring(item.slug or item._id or "")
+    local slug = tostring(item.slug or item._id or "")
+    local favKey = tostring(item._id or slug)
+    local favBtn = button(card, favourites[favKey] and "★ SAVED" or "☆ SAVE", false, IS_MOBILE and 36 or 30)
+    favBtn.Position = UDim2.new(0,0,1,-(IS_MOBILE and 36 or 30))
+    favBtn.Size = UDim2.new(0.34,-4,0,IS_MOBILE and 36 or 30)
+    local previewBtn = button(card,"PREVIEW",true,IS_MOBILE and 36 or 30)
+    previewBtn.Position = UDim2.new(0.34,4,1,-(IS_MOBILE and 36 or 30))
+    previewBtn.Size = UDim2.new(0.66,-4,0,IS_MOBILE and 36 or 30)
+    favBtn.Activated:Connect(function()
+        if favourites[favKey] then favourites[favKey] = nil else favourites[favKey] = item end
+        favBtn.Text = favourites[favKey] and "★ SAVED" or "☆ SAVE"
+        SearchStatus.Text = favourites[favKey] and "Added to favourites." or "Removed from favourites."
+    end)
+    previewBtn.Activated:Connect(function()
         if slug == "" then SearchStatus.Text = "This result has no script identifier."; return end
         showPreview(slug,title)
     end)
 end
+local FilterRow = new("Frame",{Size=UDim2.new(1,0,0,IS_MOBILE and 40 or 34),BackgroundTransparency=1},ScriptsPage)
+local FilterLayout = new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6)},FilterRow)
+local AllBtn = button(FilterRow,"ALL RESULTS",true,IS_MOBILE and 40 or 34)
+AllBtn.Size = UDim2.new(0.5,-3,1,0)
+local FavFilterBtn = button(FilterRow,"★ FAVOURITES",false,IS_MOBILE and 40 or 34)
+FavFilterBtn.Size = UDim2.new(0.5,-3,1,0)
+FavFilterBtn.Activated:Connect(function()
+    showingFavourites = not showingFavourites
+    FavFilterBtn.Text = showingFavourites and "★ SHOWING SAVED" or "★ FAVOURITES"
+    AllBtn.Text = showingFavourites and "SHOW ALL" or "ALL RESULTS"
+    clearResults()
+    local shown = 0
+    if showingFavourites then
+        for _, item in pairs(favourites) do
+            shown += 1
+            addScriptResult(item,shown)
+        end
+        SearchStatus.Text = tostring(shown) .. " saved scripts"
+        if shown == 0 then SearchStatus.Text = "No favourites yet. Save scripts from search results." end
+    else
+        for index, item in ipairs(latestResults) do addScriptResult(item,index) end
+        SearchStatus.Text = tostring(#latestResults) .. " search results"
+    end
+end)
+AllBtn.Activated:Connect(function()
+    showingFavourites = false
+    FavFilterBtn.Text = "★ FAVOURITES"
+    AllBtn.Text = "ALL RESULTS"
+    clearResults()
+    for index, item in ipairs(latestResults) do addScriptResult(item,index) end
+    SearchStatus.Text = tostring(#latestResults) .. " search results"
+end)
 local function searchScripts()
     local query = SearchInput.Text:gsub("^%s+",""):gsub("%s+$","")
-    if query == "" then SearchStatus.Text = "Enter a search term first."; return end
+    if query == "" then SearchStatus.Text = "Enter a script or game name first."; return end
     SearchBtn.Text = "SEARCHING..."
-    SearchStatus.Text = "Contacting ScriptBlox..."
+    SearchStatus.Text = "Finding the closest matches..."
     PreviewCard.Visible = false
     currentPreview = ""
+    latestResults = {}
     clearResults()
+    showingFavourites = false
+    FavFilterBtn.Text = "★ FAVOURITES"
+    AllBtn.Text = "ALL RESULTS"
     task.spawn(function()
-        local url = "https://scriptblox.com/api/script/search?q=" .. encodeQuery(query) .. "&page=1&max=20&sortBy=views&order=desc"
+        -- Accuracy ranking and strict matching prevent unrelated high-view scripts dominating results.
+        local url = "https://scriptblox.com/api/script/search?q=" .. encodeQuery(query)
+            .. "&page=1&max=20&sortBy=accuracy&order=desc&strict=true"
         local ok, data = pcall(function() return decodeApi(url) end)
         SearchBtn.Text = "SEARCH SCRIPTS"
         if not ok then
-            SearchStatus.Text = "Search failed. Check executor HTTP support and connection."
+            SearchStatus.Text = "Search failed: " .. tostring(data)
             notify("ScriptBlox","Could not reach the API","bad")
             return
         end
         local results = data and data.result and data.result.scripts
         if type(results) ~= "table" then
-            SearchStatus.Text = tostring(data and data.message or "No results were returned.")
+            SearchStatus.Text = tostring(data and data.message or "Unexpected ScriptBlox response.")
             return
         end
+        -- If strict search has no matches, retry fuzzy matching instead of showing unrelated popular uploads.
+        if #results == 0 then
+            local fallbackUrl = "https://scriptblox.com/api/script/search?q=" .. encodeQuery(query)
+                .. "&page=1&max=20&sortBy=accuracy&order=desc&strict=false"
+            local fallbackOk, fallbackData = pcall(function() return decodeApi(fallbackUrl) end)
+            if fallbackOk and fallbackData and fallbackData.result and type(fallbackData.result.scripts) == "table" then
+                results = fallbackData.result.scripts
+                SearchStatus.Text = "Showing broader matches for: " .. query
+            end
+        end
+        latestResults = results
         for index, item in ipairs(results) do addScriptResult(item,index) end
-        SearchStatus.Text = tostring(#results) .. " results · Powered by ScriptBlox.com"
-        if #results == 0 then SearchStatus.Text = "No scripts found. Try another search." end
+        if #results == 0 then SearchStatus.Text = "No relevant scripts found. Try a shorter or different search." 
+        else SearchStatus.Text = tostring(#results) .. " relevance-ranked results · Powered by ScriptBlox.com" end
     end)
 end
 SearchBtn.Activated:Connect(searchScripts)
 SearchInput.FocusLost:Connect(function(enterPressed) if enterPressed then searchScripts() end end)
+local PreviewActions = new("Frame",{Size=UDim2.new(1,0,0,IS_MOBILE and 44 or 36),BackgroundTransparency=1},PreviewCard)
+new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6)},PreviewActions)
+local CopyScriptBtn = button(PreviewActions,"COPY",false,IS_MOBILE and 44 or 36)
+CopyScriptBtn.Size=UDim2.new(0.34,-4,1,0)
+local LoadScriptBtn = button(PreviewActions,"LOAD TO EDITOR",false,IS_MOBILE and 44 or 36)
+LoadScriptBtn.Size=UDim2.new(0.33,-4,1,0)
+local ExecuteScriptBtn = button(PreviewActions,"EXECUTE",true,IS_MOBILE and 44 or 36)
+ExecuteScriptBtn.Size=UDim2.new(0.33,-4,1,0)
+local executeArmed = false
 CopyScriptBtn.Activated:Connect(function()
     if currentPreview == "" then SearchStatus.Text = "Nothing to copy."; return end
     if type(setclipboard) ~= "function" then
@@ -634,7 +760,33 @@ CopyScriptBtn.Activated:Connect(function()
         return
     end
     local ok = pcall(setclipboard,currentPreview)
-    SearchStatus.Text = ok and "Script source copied to clipboard." or "Clipboard copy failed."
+    SearchStatus.Text = ok and "Script source copied." or "Clipboard copy failed."
+end)
+LoadScriptBtn.Activated:Connect(function()
+    if currentPreview == "" then SearchStatus.Text = "Preview source is empty."; return end
+    Editor.Text = currentPreview
+    setPage("exec")
+    log("Loaded ScriptBlox source into editor. Review before running.","good")
+end)
+ExecuteScriptBtn.Activated:Connect(function()
+    if currentPreview == "" then SearchStatus.Text = "Preview source is empty."; return end
+    if not executeArmed then
+        executeArmed = true
+        ExecuteScriptBtn.Text = "TAP AGAIN TO RUN"
+        SearchStatus.Text = "Warning: this is untrusted community code. Tap again only if you have inspected it."
+        task.delay(5,function()
+            executeArmed = false
+            if ExecuteScriptBtn and ExecuteScriptBtn.Parent then ExecuteScriptBtn.Text = "EXECUTE" end
+        end)
+        return
+    end
+    executeArmed = false
+    ExecuteScriptBtn.Text = "EXECUTE"
+    if type(loadstring) ~= "function" then SearchStatus.Text = "Executor loadstring is unavailable."; return end
+    local fn, compileErr = loadstring(currentPreview,"=ScriptBlox:" .. tostring(currentPreviewSlug))
+    if not fn then SearchStatus.Text = "Compile error: " .. tostring(compileErr); return end
+    local ok, result = pcall(fn)
+    SearchStatus.Text = ok and ("Execution finished: " .. tostring(result)) or ("Runtime error: " .. tostring(result))
 end)
 local ScriptWarning = new("TextLabel", {
     Size = UDim2.new(1,0,0,42), BackgroundTransparency = 1, Font = Theme.Font,
@@ -650,7 +802,7 @@ local ProfileCard = new("Frame", {
     Size = UDim2.new(1,0,0,IS_MOBILE and 112 or 104),
     BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0,
 }, ProfilePage)
-corner(ProfileCard,12); stroke(ProfileCard,Theme.Stroke); pad(ProfileCard,10)
+corner(ProfileCard,17); stroke(ProfileCard,Theme.Stroke); pad(ProfileCard,10)
 local Avatar = new("ImageLabel", {
     Size = UDim2.fromOffset(68,68), Position = UDim2.fromOffset(0,7),
     BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Image = "",
@@ -678,7 +830,7 @@ local GameCard = new("Frame", {
     Size = UDim2.new(1,0,0,IS_MOBILE and 116 or 108),
     BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0,
 }, ProfilePage)
-corner(GameCard,12); stroke(GameCard,Theme.Stroke); pad(GameCard,10)
+corner(GameCard,17); stroke(GameCard,Theme.Stroke); pad(GameCard,10)
 new("TextLabel", {
     Size = UDim2.new(1,0,0,20), BackgroundTransparency = 1,
     Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Accent2,
