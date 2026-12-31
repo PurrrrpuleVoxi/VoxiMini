@@ -326,7 +326,7 @@ local function setPage(name)
     ActivePage = name
 end
 local function addNav(name, label, order)
-    local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/4, -9, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 11 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
+    local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/6, -8, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 10 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
     corner(btn, 7)
     btn.MouseButton1Click:Connect(function() setPage(name) end)
     NavButtons[name] = btn
