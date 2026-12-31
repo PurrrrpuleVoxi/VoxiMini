@@ -244,7 +244,7 @@ end
 local TitleBar = new("Frame", {Size = UDim2.new(1, 0, 0, IS_MOBILE and 52 or 42), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Window)
 new("UIGradient", {Color = ColorSequence.new(Theme.Panel2, Theme.Panel), Rotation = 90}, TitleBar)
 local glow = new("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0}, TitleBar)
-new("UIGradient", {Color = ColorSequence.new(Theme.Accent, Theme.Accent2, Theme.Accent)}, glow)
+new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.5, Theme.Accent2), ColorSequenceKeypoint.new(1, Theme.Accent)})}, glow)
 local dot = new("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(14, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.Accent2, BorderSizePixel = 0}, TitleBar)
 corner(dot, 4)
 new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center}, TitleBar)
@@ -290,7 +290,7 @@ local function setPage(name)
     for bname, btn in next, NavButtons do
         local on = bname == name
         tw(btn, {BackgroundColor3 = on and Theme.Accent or Theme.Panel2}, 0.2)
-        tw(btn.TextLabel, {TextColor3 = on and Color3.new(1,1,1) or Theme.Sub}, 0.2)
+        tw(btn, {TextColor3 = on and Color3.new(1,1,1) or Theme.Sub}, 0.2)
     end
     ActivePage = name
 end
