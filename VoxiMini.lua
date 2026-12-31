@@ -1,5 +1,5 @@
 --==================================================================
--- VoxiMini · V0.1 Unreleased
+-- VoxiMini · V0.4
 -- Crimson multi-menu · mobile-first · VoxiExecutor core
 --==================================================================
 
@@ -16,7 +16,7 @@ local LP = Players.LocalPlayer
 local PGui = LP:WaitForChild("PlayerGui")
 local Camera = workspace.CurrentCamera
 local IS_MOBILE = UserInputService.TouchEnabled
-local MESSAGE = "VoxiMini, V0.1 Unreleased"
+local MESSAGE = "VoxiMini, V0.4"
 
 -- Prefer the executor environment, but keep UI startup safe without getgenv.
 local ENV = _G
@@ -270,7 +270,7 @@ local dot = new("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOf
 corner(dot, 4)
 -- Explicit positions keep title and close controls stable on narrow phones.
 new("TextLabel", {Size = UDim2.fromOffset(100, 20), Position = UDim2.fromOffset(30, IS_MOBILE and 26 or 21), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = "VoxiMini"}, TitleBar)
-new("TextLabel", {Size = UDim2.fromOffset(IS_MOBILE and 112 or 140, 18), Position = UDim2.fromOffset(136, IS_MOBILE and 26 or 21), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.1 Unreleased"}, TitleBar)
+new("TextLabel", {Size = UDim2.fromOffset(IS_MOBILE and 112 or 140, 18), Position = UDim2.fromOffset(136, IS_MOBILE and 26 or 21), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.4"}, TitleBar)
 local CloseBtn = new("TextButton", {Size = UDim2.fromOffset(IS_MOBILE and 40 or 28, IS_MOBILE and 40 or 28), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Text, Text = "×", AutoButtonColor = false}, TitleBar)
 corner(CloseBtn, 12)
 local OpenBtn = new("TextButton", {
@@ -411,7 +411,7 @@ end
 
 -- Home
 local Home = addPage("home")
-header(Home, "VoxiMini", "V0.1 Unreleased · crimson build")
+header(Home, "VoxiMini", "V0.4 · crimson build")
 local Card = new("Frame", {Size = UDim2.new(1,0,0,96), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0}, Home)
 corner(Card, 17); stroke(Card, Theme.Stroke); pad(Card, 10)
 new("TextLabel", {Size = UDim2.new(1,0,0,16), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left, Text = "ANNOUNCE STRING"}, Card)
@@ -509,7 +509,7 @@ local function httpGet(url)
     if type(req) == "function" then
         local ok, response = pcall(req, {
             Url = url, Method = "GET",
-            Headers = {Accept = "application/json", ["User-Agent"] = "VoxiMini/0.2"},
+            Headers = {Accept = "application/json", ["User-Agent"] = "VoxiMini/0.4"},
         })
         if not ok then error("request failed: " .. tostring(response)) end
         if type(response) == "table" then
@@ -907,7 +907,7 @@ UserInputService.InputBegan:Connect(function(i,gpe)
         tw(Blur, {Size = (Window.Visible and BlurEnabled) and 18 or 0}, 0.25)
     end
 end)
-ENV.VoxiMini = {Version = "V0.1 Unreleased", Executor = VoxiExecutor, Root = Root}
+ENV.VoxiMini = {Version = "V0.4", Executor = VoxiExecutor, Root = Root}
 
 -- One-time auto-announcement on injection
 task.spawn(function()
@@ -917,6 +917,6 @@ task.spawn(function()
         notify("VoxiExecutor", n > 0 and ("auto-announce · " .. VoxiExecutor.LastResult) or "no chat channel found", n > 0 and "good" or "bad")
     end
 end)
-notify("VoxiMini","V0.1 Unreleased loaded","good")
+notify("VoxiMini","V0.4 loaded","good")
 -- Apply blur only after the interface has finished building successfully.
 tw(Blur, {Size = (Window.Visible and BlurEnabled) and 18 or 0}, 0.4)
