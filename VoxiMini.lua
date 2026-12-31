@@ -52,8 +52,18 @@ local function pad(o, p)
 end
 
 local Root = new("ScreenGui", {Name = "VoxiMini", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, PGui)
+
+-- Remove a stale blur left behind by an interrupted previous injection.
+for _, effect in next, Lighting:GetChildren() do
+    if effect:IsA("BlurEffect") and effect.Name == "VoxiBlur" then
+        effect:Destroy()
+    end
+end
+local BlurEnabled = true
 local Blur = new("BlurEffect", {Size = 0, Name = "VoxiBlur"}, Lighting)
-tw(Blur, {Size = 18}, 0.4)
+Root.Destroying:Connect(function()
+    if Blur and Blur.Parent then Blur:Destroy() end
+end)
 
 local BASE_W, BASE_H = 648, 424
 local Window = new("Frame", {
@@ -434,7 +444,10 @@ end)
 -- Settings
 local Settings = addPage("set")
 header(Settings, "Settings", "cosmetics & lifecycle")
-toggle(Settings, "Blur backdrop", true, function(v) tw(Blur,{Size = v and 18 or 0},0.3) end)
+toggle(Settings, "Blur backdrop", true, function(v)
+    BlurEnabled = v
+    tw(Blur, {Size = (v and Window.Visible) and 18 or 0}, 0.3)
+end)
 toggle(Settings, "UI scale lock", false, function(v)
     getgenv().VoxiScaleLock = v
     if v then Scale.Scale = 1 else fit() end
@@ -460,11 +473,15 @@ Window.Visible = true
 tw(Window,{Size = IS_MOBILE and UDim2.fromScale(0.97,0.93) or UDim2.fromOffset(BASE_W,BASE_H),BackgroundTransparency = 0},0.42,Enum.EasingStyle.Back)
 CloseBtn.MouseButton1Click:Connect(function()
     Window.Visible = false
+    tw(Blur, {Size = 0}, 0.25)
     notify("VoxiMini","hidden · re-run script to reopen")
 end)
 UserInputService.InputBegan:Connect(function(i,gpe)
     if gpe then return end
-    if i.KeyCode == Enum.KeyCode.RightShift then Window.Visible = not Window.Visible end
+    if i.KeyCode == Enum.KeyCode.RightShift then
+        Window.Visible = not Window.Visible
+        tw(Blur, {Size = (Window.Visible and BlurEnabled) and 18 or 0}, 0.25)
+    end
 end)
 getgenv().VoxiMini = {Version = "V0.1 Unreleased", Executor = VoxiExecutor, Root = Root}
 
@@ -477,3 +494,5 @@ task.spawn(function()
     end
 end)
 notify("VoxiMini","V0.1 Unreleased loaded","good")
+-- Apply blur only after the interface has finished building successfully.
+tw(Blur, {Size = (Window.Visible and BlurEnabled) and 18 or 0}, 0.4)
