@@ -18,6 +18,13 @@ local Camera = workspace.CurrentCamera
 local IS_MOBILE = UserInputService.TouchEnabled
 local MESSAGE = "VoxiMini, V0.1 Unreleased"
 
+-- Prefer the executor environment, but keep UI startup safe without getgenv.
+local ENV = _G
+if type(getgenv) == "function" then
+    local ok, value = pcall(getgenv)
+    if ok and type(value) == "table" then ENV = value end
+end
+
 local function wipe(name)
     if PGui:FindFirstChild(name) then PGui[name]:Destroy() end
 end
@@ -257,12 +264,26 @@ local glow = new("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Them
 new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.5, Theme.Accent2), ColorSequenceKeypoint.new(1, Theme.Accent)})}, glow)
 local dot = new("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(14, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.Accent2, BorderSizePixel = 0}, TitleBar)
 corner(dot, 4)
-new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center}, TitleBar)
-pad(TitleBar, 0)
-new("TextLabel", {Size = UDim2.fromOffset(150, 20), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = "VoxiMini"}, TitleBar)
-new("TextLabel", {Size = UDim2.fromOffset(140, 18), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.1 Unreleased"}, TitleBar)
+-- Explicit positions keep title and close controls stable on narrow phones.
+new("TextLabel", {Size = UDim2.fromOffset(100, 20), Position = UDim2.fromOffset(30, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = "VoxiMini"}, TitleBar)
+new("TextLabel", {Size = UDim2.fromOffset(IS_MOBILE and 112 or 140, 18), Position = UDim2.fromOffset(136, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = "V0.1 Unreleased"}, TitleBar)
 local CloseBtn = new("TextButton", {Size = UDim2.fromOffset(IS_MOBILE and 40 or 28, IS_MOBILE and 40 or 28), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Text, Text = "×", AutoButtonColor = false}, TitleBar)
 corner(CloseBtn, 6)
+local OpenBtn = new("TextButton", {
+    Name = "VoxiMiniReopen", Size = UDim2.fromOffset(48,48),
+    Position = UDim2.new(1,-18,1,-18), AnchorPoint = Vector2.new(1,1),
+    BackgroundColor3 = Theme.Accent, BorderSizePixel = 0,
+    Font = Theme.Bold, TextSize = 18, TextColor3 = Color3.new(1,1,1),
+    Text = "V", Visible = false, AutoButtonColor = false,
+}, Root)
+corner(OpenBtn,24)
+stroke(OpenBtn,Theme.Accent2,1.5)
+OpenBtn.Activated:Connect(function()
+    Window.Visible = true
+    OpenBtn.Visible = false
+    tw(Blur,{Size = 0},0.01)
+    tw(Blur,{Size = BlurEnabled and 18 or 0},0.25)
+end)
 CloseBtn.MouseEnter:Connect(function() tw(CloseBtn, {BackgroundColor3 = Theme.Accent}, 0.15) end)
 CloseBtn.MouseLeave:Connect(function() tw(CloseBtn, {BackgroundColor3 = Theme.Panel2}, 0.15) end)
 
@@ -305,16 +326,23 @@ local function setPage(name)
     ActivePage = name
 end
 local function addNav(name, label, order)
-    local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/4, -6, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 11 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
+    local btn = new("TextButton", {Size = IS_MOBILE and UDim2.new(1/4, -9, 1, 0) or UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Font = Theme.Bold, TextSize = IS_MOBILE and 11 or 12, TextColor3 = Theme.Sub, Text = label, AutoButtonColor = false}, Sidebar)
     corner(btn, 7)
     btn.MouseButton1Click:Connect(function() setPage(name) end)
     NavButtons[name] = btn
     return btn
 end
 local function addPage(name)
-    local f = new("Frame", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Visible = false}, Content)
+    -- Scroll vertically on compact phones and in landscape orientation.
+    local f = new("ScrollingFrame", {
+        Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, BorderSizePixel = 0,
+        Visible = false, CanvasSize = UDim2.new(0,0,0,0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = IS_MOBILE and 3 or 5,
+    }, Content)
     new("UIListLayout", {Padding = UDim.new(0,8), SortOrder = Enum.SortOrder.LayoutOrder}, f)
-    new("UIPadding", {PaddingRight = UDim.new(0,6)}, f)
+    new("UIPadding", {PaddingRight = UDim.new(0,6), PaddingBottom = UDim.new(0,8)}, f)
     Pages[name] = f
     return f
 end
@@ -373,7 +401,7 @@ local StatusCard = new("Frame", {Size = UDim2.new(1,0,0,84), BackgroundColor3 = 
 corner(StatusCard, 9); stroke(StatusCard, Theme.Stroke); pad(StatusCard, 10)
 local statusRows = {
     {"environment", IS_MOBILE and "mobile / touch" or "desktop / mouse"},
-    {"executor", (getgenv and getgenv().VoxiMini) and "voxi self" or (loadstring and "loadstring ok" or "no loadstring")},
+    {"executor", ENV.VoxiMini and "voxi self" or (loadstring and "loadstring ok" or "no loadstring")},
     {"chat system", ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents") and "legacy" or "textchatservice"},
 }
 for idx, pair in next, statusRows do
@@ -381,13 +409,13 @@ for idx, pair in next, statusRows do
     new("TextLabel", {Size = UDim2.fromOffset(100,20), BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left, Text = pair[1]}, row)
     new("TextLabel", {Size = UDim2.new(1,-100,0,20), Position = UDim2.fromOffset(100,0), BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 11, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Right, Text = pair[2]}, row)
 end
-toggle(Home, "Force chat on inject", true, function(v) getgenv().VoxiAutoInject = v end)
-getgenv().VoxiAutoInject = true
+toggle(Home, "Force chat on inject", true, function(v) ENV.VoxiAutoInject = v end)
+ENV.VoxiAutoInject = true
 
 -- Executor
 local Exec = addPage("exec")
 header(Exec, "VoxiExecutor", "run Luau · local executor")
-local Editor = new("TextBox", {Size = UDim2.new(1,0,1,-140), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, ClipsDescendants = true, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, PlaceholderText = '-- print("hello from voxi")', PlaceholderColor3 = Theme.Sub, Text = ""}, Exec)
+local Editor = new("TextBox", {Size = UDim2.new(1,0,0,IS_MOBILE and 180 or 190), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, ClipsDescendants = true, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, PlaceholderText = '-- print("hello from voxi")', PlaceholderColor3 = Theme.Sub, Text = ""}, Exec)
 corner(Editor,8); stroke(Editor,Theme.Stroke); pad(Editor,8)
 local Log = new("Frame", {Size = UDim2.new(1,0,0,60), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0}, Exec)
 corner(Log,8); stroke(Log,Theme.Stroke)
@@ -449,7 +477,7 @@ toggle(Settings, "Blur backdrop", true, function(v)
     tw(Blur, {Size = (v and Window.Visible) and 18 or 0}, 0.3)
 end)
 toggle(Settings, "UI scale lock", false, function(v)
-    getgenv().VoxiScaleLock = v
+    ENV.VoxiScaleLock = v
     if v then Scale.Scale = 1 else fit() end
 end)
 local KillBtn = button(Settings, "DESTROY VOXIMINI", false)
@@ -472,24 +500,25 @@ Window.Size = IS_MOBILE and UDim2.fromScale(0.94,0.86) or UDim2.fromOffset(BASE_
 Window.BackgroundTransparency = 1
 Window.Visible = true
 tw(Window,{Size = IS_MOBILE and UDim2.fromScale(0.97,0.90) or UDim2.fromOffset(BASE_W,BASE_H),BackgroundTransparency = 0},0.32,Enum.EasingStyle.Quint)
-CloseBtn.MouseButton1Click:Connect(function()
+CloseBtn.Activated:Connect(function()
     Window.Visible = false
+    OpenBtn.Visible = true
     tw(Blur, {Size = 0}, 0.25)
-    notify("VoxiMini","hidden · re-run script to reopen")
 end)
 UserInputService.InputBegan:Connect(function(i,gpe)
     if gpe then return end
     if i.KeyCode == Enum.KeyCode.RightShift then
         Window.Visible = not Window.Visible
+        OpenBtn.Visible = not Window.Visible
         tw(Blur, {Size = (Window.Visible and BlurEnabled) and 18 or 0}, 0.25)
     end
 end)
-getgenv().VoxiMini = {Version = "V0.1 Unreleased", Executor = VoxiExecutor, Root = Root}
+ENV.VoxiMini = {Version = "V0.1 Unreleased", Executor = VoxiExecutor, Root = Root}
 
 -- One-time auto-announcement on injection
 task.spawn(function()
     task.wait(0.55)
-    if getgenv().VoxiAutoInject then
+    if ENV.VoxiAutoInject then
         local n = VoxiExecutor:Run()
         notify("VoxiExecutor", n > 0 and ("auto-announce · " .. VoxiExecutor.LastResult) or "no chat channel found", n > 0 and "good" or "bad")
     end
