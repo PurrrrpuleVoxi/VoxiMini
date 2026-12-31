@@ -469,6 +469,245 @@ SendBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
+-- ScriptBlox discovery (browse, inspect and copy only; never auto-run community uploads)
+local HttpService = game:GetService("HttpService")
+local function encodeQuery(value)
+    return (value:gsub("([^%w%-_%.~])", function(ch)
+        return string.format("%%%02X", string.byte(ch))
+    end))
+end
+local function httpGet(url)
+    local req = request or http_request or (syn and syn.request)
+    if type(req) == "function" then
+        local response = req({Url = url, Method = "GET"})
+        if type(response) == "table" then
+            local body = response.Body or response.body
+            if response.StatusCode and response.StatusCode >= 400 then
+                error("HTTP " .. tostring(response.StatusCode))
+            end
+            if type(body) == "string" then return body end
+        end
+        error("HTTP request returned no response body")
+    end
+    return game:HttpGet(url)
+end
+local function decodeApi(url)
+    local raw = httpGet(url)
+    return HttpService:JSONDecode(raw)
+end
+
+local ScriptsPage = addPage("scripts")
+header(ScriptsPage, "ScriptBlox", "Search the community catalogue · Powered by ScriptBlox.com")
+local SearchInput = new("TextBox", {
+    Size = UDim2.new(1,0,0,IS_MOBILE and 44 or 36), BackgroundColor3 = Theme.Panel,
+    BorderSizePixel = 0, Font = Theme.Font, TextSize = 13, TextColor3 = Theme.Text,
+    PlaceholderText = "Search scripts or games...", PlaceholderColor3 = Theme.Sub,
+    ClearTextOnFocus = false, Text = "",
+}, ScriptsPage)
+corner(SearchInput,11); stroke(SearchInput,Theme.Stroke); pad(SearchInput,10)
+local SearchBtn = button(ScriptsPage,"SEARCH SCRIPTS",true,IS_MOBILE and 44 or 36)
+local SearchStatus = new("TextLabel", {
+    Size = UDim2.new(1,0,0,24), BackgroundTransparency = 1, Font = Theme.Font,
+    TextSize = 11, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "Search ScriptBlox to browse community uploads.",
+}, ScriptsPage)
+local PreviewCard = new("Frame", {
+    Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y,
+    BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, Visible = false,
+}, ScriptsPage)
+corner(PreviewCard,12); stroke(PreviewCard,Theme.Stroke); pad(PreviewCard,10)
+new("TextLabel", {
+    Size = UDim2.new(1,0,0,20), BackgroundTransparency = 1, Font = Theme.Bold,
+    TextSize = 12, TextColor3 = Theme.Accent2, TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "SCRIPT PREVIEW",
+}, PreviewCard)
+local PreviewText = new("TextBox", {
+    Size = UDim2.new(1,0,0,IS_MOBILE and 150 or 180), BackgroundColor3 = Theme.Panel,
+    BorderSizePixel = 0, Font = Enum.Font.Code, TextSize = 10, TextColor3 = Theme.Text,
+    TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+    TextWrapped = false, ClearTextOnFocus = false, MultiLine = true,
+    TextEditable = false, Text = "",
+}, PreviewCard)
+corner(PreviewText,9); pad(PreviewText,8)
+local CopyScriptBtn = button(PreviewCard,"COPY PREVIEW",true,IS_MOBILE and 42 or 34)
+local SearchResults = new("Frame", {
+    Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y,
+    BackgroundTransparency = 1,
+}, ScriptsPage)
+new("UIListLayout", {Padding = UDim.new(0,8), SortOrder = Enum.SortOrder.LayoutOrder}, SearchResults)
+local currentPreview = ""
+local function clearResults()
+    for _, child in next, SearchResults:GetChildren() do
+        if not child:IsA("UIListLayout") then child:Destroy() end
+    end
+end
+local function showPreview(slug, title)
+    SearchStatus.Text = "Loading " .. title .. "..."
+    task.spawn(function()
+        local ok, data = pcall(function()
+            return decodeApi("https://scriptblox.com/api/script/" .. encodeQuery(slug))
+        end)
+        if not ok then
+            SearchStatus.Text = "Could not load script details: " .. tostring(data)
+            return
+        end
+        local item = data and data.script
+        if type(item) ~= "table" or type(item.script) ~= "string" then
+            SearchStatus.Text = "No script source was provided by ScriptBlox."
+            return
+        end
+        currentPreview = item.script
+        PreviewText.Text = currentPreview
+        PreviewCard.Visible = true
+        SearchStatus.Text = "Preview loaded. Review community code before using it."
+    end)
+end
+local function addScriptResult(item, index)
+    local title = tostring(item.title or "Untitled script")
+    local gameName = item.game and tostring(item.game.name or "Unknown game") or "Universal / unknown game"
+    local tags = {}
+    if item.verified then table.insert(tags,"Verified") end
+    if item.key then table.insert(tags,"Key system") end
+    if item.isPatched then table.insert(tags,"Possibly patched") end
+    if item.isUniversal then table.insert(tags,"Universal") end
+    local meta = gameName .. "  ·  " .. tostring(item.views or 0) .. " views"
+    if #tags > 0 then meta = meta .. "  ·  " .. table.concat(tags," / ") end
+    local card = new("Frame", {
+        Size = UDim2.new(1,0,0,IS_MOBILE and 116 or 106),
+        BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0, LayoutOrder = index,
+    }, SearchResults)
+    corner(card,12); stroke(card,Theme.Stroke); pad(card,9)
+    new("TextLabel", {
+        Size = UDim2.new(1,0,0,22), BackgroundTransparency = 1,
+        Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = title,
+    }, card)
+    new("TextLabel", {
+        Size = UDim2.new(1,0,0,28), Position = UDim2.fromOffset(0,23),
+        BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10,
+        TextColor3 = Theme.Sub, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, Text = meta,
+    }, card)
+    local inspect = button(card,"PREVIEW",true,IS_MOBILE and 36 or 30)
+    inspect.Position = UDim2.new(0,0,1,-(IS_MOBILE and 36 or 30))
+    inspect.Size = UDim2.new(1,0,0,IS_MOBILE and 36 or 30)
+    inspect.Activated:Connect(function()
+        local slug = tostring(item.slug or item._id or "")
+        if slug == "" then SearchStatus.Text = "This result has no script identifier."; return end
+        showPreview(slug,title)
+    end)
+end
+local function searchScripts()
+    local query = SearchInput.Text:gsub("^%s+",""):gsub("%s+$","")
+    if query == "" then SearchStatus.Text = "Enter a search term first."; return end
+    SearchBtn.Text = "SEARCHING..."
+    SearchStatus.Text = "Contacting ScriptBlox..."
+    PreviewCard.Visible = false
+    currentPreview = ""
+    clearResults()
+    task.spawn(function()
+        local url = "https://scriptblox.com/api/script/search?q=" .. encodeQuery(query) .. "&page=1&max=20&sortBy=views&order=desc"
+        local ok, data = pcall(function() return decodeApi(url) end)
+        SearchBtn.Text = "SEARCH SCRIPTS"
+        if not ok then
+            SearchStatus.Text = "Search failed. Check executor HTTP support and connection."
+            notify("ScriptBlox","Could not reach the API","bad")
+            return
+        end
+        local results = data and data.result and data.result.scripts
+        if type(results) ~= "table" then
+            SearchStatus.Text = tostring(data and data.message or "No results were returned.")
+            return
+        end
+        for index, item in ipairs(results) do addScriptResult(item,index) end
+        SearchStatus.Text = tostring(#results) .. " results · Powered by ScriptBlox.com"
+        if #results == 0 then SearchStatus.Text = "No scripts found. Try another search." end
+    end)
+end
+SearchBtn.Activated:Connect(searchScripts)
+SearchInput.FocusLost:Connect(function(enterPressed) if enterPressed then searchScripts() end end)
+CopyScriptBtn.Activated:Connect(function()
+    if currentPreview == "" then SearchStatus.Text = "Nothing to copy."; return end
+    if type(setclipboard) ~= "function" then
+        SearchStatus.Text = "Clipboard is unavailable in this executor."
+        return
+    end
+    local ok = pcall(setclipboard,currentPreview)
+    SearchStatus.Text = ok and "Script source copied to clipboard." or "Clipboard copy failed."
+end)
+local ScriptWarning = new("TextLabel", {
+    Size = UDim2.new(1,0,0,42), BackgroundTransparency = 1, Font = Theme.Font,
+    TextSize = 10, TextColor3 = Theme.Sub, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "Safety: community uploads are untrusted. Preview and inspect code before deciding what to do with it.",
+}, ScriptsPage)
+
+-- Local profile and current experience detection
+local ProfilePage = addPage("profile")
+header(ProfilePage,"Profile & Game","Live information from this Roblox session")
+local ProfileCard = new("Frame", {
+    Size = UDim2.new(1,0,0,IS_MOBILE and 112 or 104),
+    BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0,
+}, ProfilePage)
+corner(ProfileCard,12); stroke(ProfileCard,Theme.Stroke); pad(ProfileCard,10)
+local Avatar = new("ImageLabel", {
+    Size = UDim2.fromOffset(68,68), Position = UDim2.fromOffset(0,7),
+    BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Image = "",
+}, ProfileCard)
+corner(Avatar,34); stroke(Avatar,Theme.Accent,1.5)
+new("TextLabel", {
+    Size = UDim2.new(1,-82,0,24), Position = UDim2.fromOffset(80,8),
+    BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14,
+    TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd, Text = LP.DisplayName,
+}, ProfileCard)
+new("TextLabel", {
+    Size = UDim2.new(1,-82,0,20), Position = UDim2.fromOffset(80,33),
+    BackgroundTransparency = 1, Font = Theme.Font, TextSize = 11,
+    TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd, Text = "@" .. LP.Name,
+}, ProfileCard)
+new("TextLabel", {
+    Size = UDim2.new(1,-82,0,20), Position = UDim2.fromOffset(80,55),
+    BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10,
+    TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "User ID: " .. tostring(LP.UserId) .. "  ·  " .. tostring(LP.AccountAge) .. " days",
+}, ProfileCard)
+local GameCard = new("Frame", {
+    Size = UDim2.new(1,0,0,IS_MOBILE and 116 or 108),
+    BackgroundColor3 = Theme.Panel2, BorderSizePixel = 0,
+}, ProfilePage)
+corner(GameCard,12); stroke(GameCard,Theme.Stroke); pad(GameCard,10)
+new("TextLabel", {
+    Size = UDim2.new(1,0,0,20), BackgroundTransparency = 1,
+    Font = Theme.Bold, TextSize = 12, TextColor3 = Theme.Accent2,
+    TextXAlignment = Enum.TextXAlignment.Left, Text = "CURRENT EXPERIENCE",
+}, GameCard)
+new("TextLabel", {
+    Size = UDim2.new(1,0,0,24), Position = UDim2.fromOffset(0,24),
+    BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 13,
+    TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd, Text = game.Name,
+}, GameCard)
+new("TextLabel", {
+    Size = UDim2.new(1,0,0,38), Position = UDim2.fromOffset(0,51),
+    BackgroundTransparency = 1, Font = Theme.Font, TextSize = 10,
+    TextColor3 = Theme.Sub, TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "Place ID: " .. tostring(game.PlaceId) .. "\nUniverse ID: " .. tostring(game.GameId),
+}, GameCard)
+local RefreshProfileBtn = button(ProfilePage,"REFRESH PROFILE",false,IS_MOBILE and 42 or 34)
+local function refreshProfile()
+    local ok, image = pcall(function()
+        return Players:GetUserThumbnailAsync(LP.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
+    end)
+    if ok then Avatar.Image = image end
+    notify("Profile","Player and experience information refreshed","good")
+end
+RefreshProfileBtn.Activated:Connect(refreshProfile)
+task.spawn(refreshProfile)
+
 -- Settings
 local Settings = addPage("set")
 header(Settings, "Settings", "cosmetics & lifecycle")
@@ -491,9 +730,11 @@ KillBtn.MouseButton1Click:Connect(function()
 end)
 
 addNav("home","Home",1)
-addNav("exec","Executor",2)
-addNav("chat","Chat",3)
-addNav("set","Settings",4)
+addNav("scripts","Scripts",2)
+addNav("profile","Profile",3)
+addNav("exec","Executor",4)
+addNav("chat","Chat",5)
+addNav("set","Settings",6)
 setPage("home")
 -- Keep the interface comfortably inside phone safe space while using nearly all available screen area.
 Window.Size = IS_MOBILE and UDim2.fromScale(0.94,0.86) or UDim2.fromOffset(BASE_W,BASE_H)
